@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 using TMPro;
 
 public class GameOverPanel : MonoBehaviour
@@ -21,6 +22,12 @@ public class GameOverPanel : MonoBehaviour
     [SerializeField] private ShiftManager shiftManager;
     // The hand drawn report card shown at the end of the shift (faces, grade stamp and score)
     [SerializeField] private ReportCard reportCard;
+
+    /* Declare private fields:
+     * ~ Fields can only be accessed within the script, cannot be seen outside
+     */
+    // The Restart button, highlighted when the panel shows so a gamepad can press it
+    private Button restartButtonFound;
 
     /* Void Start Method:
      * ~ Runs once before the first frame
@@ -45,7 +52,8 @@ public class GameOverPanel : MonoBehaviour
             Transform restartButton = panel.transform.Find("RestartButton");
             if (restartButton != null)
             {
-                restartButton.GetComponent<Button>().onClick.AddListener(shiftManager.RestartShift);
+                restartButtonFound = restartButton.GetComponent<Button>();
+                restartButtonFound.onClick.AddListener(shiftManager.RestartShift);
             }
 
             Transform quitButton = panel.transform.Find("QuitGameButton");
@@ -95,6 +103,13 @@ public class GameOverPanel : MonoBehaviour
 
         panel.SetActive(true);
         playerMovement.enabled = false;
+
+        // Highlights Restart so a gamepad can use the report card (nothing is highlighted otherwise)
+        if (EventSystem.current != null && restartButtonFound != null)
+        {
+            EventSystem.current.SetSelectedGameObject(null);
+            EventSystem.current.SetSelectedGameObject(restartButtonFound.gameObject);
+        }
 
         // Fills in the report card with each customer's face, the stamped grade, and the score
         if (reportCard != null)

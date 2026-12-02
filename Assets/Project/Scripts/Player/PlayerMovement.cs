@@ -1,5 +1,7 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Tilemaps;
 
 // Makes sure Carrot always has a Rigidbody2D, since this script can't work without one
 [RequireComponent(typeof(Rigidbody2D))]
@@ -32,6 +34,12 @@ public class PlayerMovement : MonoBehaviour
     [SerializeField] private float interactBufferTime = 0.15f;
     // A parcel sprite held above Carrot's head, shown only while an action state (PickUp or Deliver) plays
     [SerializeField] private GameObject heldParcel;
+    // The Paths tilemap, checked under Carrot's feet so he knows if he's on a path or on grass (auto-found by name if left empty)
+    [SerializeField] private Tilemap pathsTilemap;
+    // The Paths tiles that count as trail (the corner and edge pieces that are mostly grass are left out, so they count as grass)
+    [SerializeField] private List<TileBase> trailTiles;
+    // How much grass slows Carrot down (0.65 = 35% slower, so walk 4 becomes 2.6 and sprint 7 becomes 4.55)
+    [SerializeField] private float grassSpeedMultiplier = 0.65f;
 
     /* Declare private fields:
      * Fields can only be accessed within the script, cannot be seen outside
@@ -44,7 +52,7 @@ public class PlayerMovement : MonoBehaviour
     private Vector2 facing = Vector2.down;
     // Carrot's stamina right now
     private float currentStamina;
-    // The speed Carrot moves at this frame (walk or sprint)
+    // The speed Carrot moves at this frame (walk or sprint, then slowed down if he's on grass)
     private float currentSpeed;
     // True after stamina runs out, until it recovers to exhaustedRecover
     private bool isExhausted;
@@ -78,6 +86,7 @@ public class PlayerMovement : MonoBehaviour
      * ~ Awake runs once when Carrot is loaded into the scene, before anything else
      * ~ Uses GetComponent to find Carrot's Rigidbody2D and save it in rb
      * ~ Starts Carrot with full stamina and at walking speed
+     * ~ Finds the Paths tilemap by name if it wasn't dragged in, so terrain speeds work without extra setup
      */
     void Awake()
     {
@@ -98,6 +107,18 @@ public class PlayerMovement : MonoBehaviour
         if (heldParcel != null)
         {
             heldParcel.SetActive(false);
+        }
+
+        // Finds the Paths tilemap if one wasn't dragged in through the inspector
+        if (pathsTilemap == null)
+        {
+            GameObject pathsObject = GameObject.Find("Paths");
+
+            // Found it: grab its Tilemap (Testbed has no Paths, so it just stays empty there)
+            if (pathsObject != null)
+            {
+                pathsTilemap = pathsObject.GetComponent<Tilemap>();
+            }
         }
     }
 
@@ -129,6 +150,7 @@ public class PlayerMovement : MonoBehaviour
      * ~ Method is called once per frame
      * ~ Reads Carrot's input each frame and remembers the last direction moved
      * ~ Decides walk or sprint speed and drains or refills stamina
+     * ~ Slows Carrot down on grass, on top of walk or sprint
      * ~ Buffers Interact presses first, so a press during an action or the handheld isn't dropped
      */
     void Update()
@@ -218,7 +240,50 @@ public class PlayerMovement : MonoBehaviour
             }
         }
 
+        // Terrain speed: paths keep Carrot at normal speed, grass slows him down
+        currentSpeed *= GetTerrainMultiplier();
+
         FeedAnimator(isMoving, sprintHeld);
+    }
+
+    /* Float GetTerrainMultiplier Method:
+     * ~ Checks the tile under Carrot's feet (his pivot is at his feet, so his position is where he's standing)
+     * ~ WorldToCell turns his position into a grid cell, then GetTile grabs the Paths tile there (null if there isn't one)
+     * ~ Returns 1 (normal speed) on a trail tile, or grassSpeedMultiplier on grass and the mostly grass edge pieces
+     */
+    private float GetTerrainMultiplier()
+    {
+        // No Paths tilemap in this scene (like Testbed), so Carrot just moves at normal speed everywhere
+        if (pathsTilemap == null)
+        {
+            return 1f;
+        }
+
+        // The grid cell Carrot is standing on
+        Vector3Int cell = pathsTilemap.WorldToCell(transform.position);
+        // The Paths tile Carrot is standing on (null if there isn't one)
+        TileBase tile = pathsTilemap.GetTile(cell);
+
+        // No Paths tile here: Carrot is on plain grass, slower
+        if (tile == null)
+        {
+            return grassSpeedMultiplier;
+        }
+        // Trail Tiles list left empty: every Paths tile counts as trail, normal speed
+        else if (trailTiles == null || trailTiles.Count == 0)
+        {
+            return 1f;
+        }
+        // On one of the trail tiles: normal speed
+        else if (trailTiles.Contains(tile))
+        {
+            return 1f;
+        }
+        // On a mostly grass edge piece: slower
+        else
+        {
+            return grassSpeedMultiplier;
+        }
     }
 
     /* Void FeedAnimator Method:
@@ -291,4 +356,4 @@ public class PlayerMovement : MonoBehaviour
         // Direction x speed = velocity; Rigidbody2D handles collisions so Carrot slides along walls
         rb.linearVelocity = moveInput * currentSpeed;
     }
-}
+}

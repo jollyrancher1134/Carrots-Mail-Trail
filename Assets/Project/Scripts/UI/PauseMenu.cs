@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
@@ -18,6 +19,10 @@ public class PauseMenu : MonoBehaviour
     private bool isPaused;
     // The handheld's CanvasGroup, disabled while paused so its buttons can't be clicked through
     private CanvasGroup handheldCanvasGroup;
+    // The Resume button, highlighted when the game pauses so a gamepad can press it
+    private Button resumeButtonFound;
+    // Whatever was highlighted before pausing (like a handheld button), handed back on Resume
+    private GameObject selectedBeforePause;
 
     /* Void Start Method:
      * ~ Runs once before the first frame
@@ -37,7 +42,8 @@ public class PauseMenu : MonoBehaviour
         Transform resumeButton = panel.transform.Find("ResumeButton");
         if (resumeButton != null)
         {
-            resumeButton.GetComponent<Button>().onClick.AddListener(Resume);
+            resumeButtonFound = resumeButton.GetComponent<Button>();
+            resumeButtonFound.onClick.AddListener(Resume);
         }
 
         Transform quitButton = panel.transform.Find("QuitGameButton");
@@ -110,6 +116,14 @@ public class PauseMenu : MonoBehaviour
         {
             handheldCanvasGroup.interactable = false;
         }
+
+        // Highlights Resume so a gamepad can use the pause menu (nothing is highlighted otherwise)
+        if (EventSystem.current != null && resumeButtonFound != null)
+        {
+            selectedBeforePause = EventSystem.current.currentSelectedGameObject;
+            EventSystem.current.SetSelectedGameObject(null);
+            EventSystem.current.SetSelectedGameObject(resumeButtonFound.gameObject);
+        }
     }
 
     /* Public Resume Method:
@@ -126,6 +140,13 @@ public class PauseMenu : MonoBehaviour
         if (handheldCanvasGroup != null)
         {
             handheldCanvasGroup.interactable = true;
+        }
+
+        // Hands the highlight back to whatever had it before pausing (or nothing)
+        if (EventSystem.current != null)
+        {
+            EventSystem.current.SetSelectedGameObject(selectedBeforePause);
+            selectedBeforePause = null;
         }
     }
 }

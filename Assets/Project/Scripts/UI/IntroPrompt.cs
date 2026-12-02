@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 public class IntroPrompt : MonoBehaviour
 {
@@ -34,10 +35,16 @@ public class IntroPrompt : MonoBehaviour
     /* Public Dismiss Method:
      * ~ Called by the Got It button
      * ~ Hides the prompt and lets Carrot move
+     * ~ Clears the highlight off Got It, so the hidden button doesn't keep the gamepad's focus
      */
     public void Dismiss()
     {
         panel.SetActive(false);
+
+        if (EventSystem.current != null)
+        {
+            EventSystem.current.SetSelectedGameObject(null);
+        }
 
         if (playerMovement != null)
         {
