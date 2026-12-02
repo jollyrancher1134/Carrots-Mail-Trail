@@ -114,7 +114,7 @@ public class FootstepAudio : MonoBehaviour
             float clipPitch = source.clip == dirtClip ? dirtPitch : grassPitch;
             float sprintAmount = Mathf.InverseLerp(walkSpeed, sprintSpeed, speed);
             source.pitch = clipPitch * Mathf.Lerp(1f, sprintPitch, sprintAmount);
-            source.volume = Mathf.MoveTowards(source.volume, volume, fadeSpeed * Time.unscaledDeltaTime);
+            source.volume = Mathf.MoveTowards(source.volume, volume * GameSettings.SfxVolume, fadeSpeed * Time.unscaledDeltaTime);
         }
         else
         {

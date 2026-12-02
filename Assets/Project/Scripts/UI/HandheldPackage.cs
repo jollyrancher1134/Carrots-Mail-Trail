@@ -271,7 +271,7 @@ public class HandheldPackage : MonoBehaviour
     {
         if (sfxSource != null && clip != null)
         {
-            sfxSource.PlayOneShot(clip);
+            sfxSource.PlayOneShot(clip, GameSettings.SfxVolume);
         }
     }
 

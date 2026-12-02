@@ -21,6 +21,8 @@ public class GameOverPanel : MonoBehaviour
     [SerializeField] private ShiftManager shiftManager;
     // The hand drawn report card shown at the end of the shift (faces, grade stamp and score)
     [SerializeField] private ReportCard reportCard;
+    // Shown instead of/alongside Restart after a win, while shifts are still left to play
+    private Button nextShiftButton;
 
     /* Void Start Method:
      * ~ Runs once before the first frame
@@ -53,6 +55,31 @@ public class GameOverPanel : MonoBehaviour
             {
                 quitButton.GetComponent<Button>().onClick.AddListener(shiftManager.QuitGame);
             }
+        }
+
+        Transform nextShiftButtonTransform = panel.transform.Find("NextShiftButton");
+        if (nextShiftButtonTransform != null)
+        {
+            nextShiftButton = nextShiftButtonTransform.GetComponent<Button>();
+            nextShiftButton.onClick.AddListener(NextShift);
+            nextShiftButton.gameObject.SetActive(false);
+        }
+    }
+
+    /* Public NextShift Method:
+     * ~ Called by the Next Shift button, only shown after a win with shifts still left
+     * ~ Advances ShiftProgress then reloads the scene the same way Restart does
+     */
+    public void NextShift()
+    {
+        if (ShiftProgress.CurrentShift < ShiftProgress.MaxShift)
+        {
+            ShiftProgress.CurrentShift++;
+        }
+
+        if (shiftManager != null)
+        {
+            shiftManager.RestartShift();
         }
     }
 
@@ -95,6 +122,11 @@ public class GameOverPanel : MonoBehaviour
 
         panel.SetActive(true);
         playerMovement.enabled = false;
+
+        if (nextShiftButton != null)
+        {
+            nextShiftButton.gameObject.SetActive(won && ShiftProgress.CurrentShift < ShiftProgress.MaxShift);
+        }
 
         // Fills in the report card with each customer's face, the stamped grade, and the score
         if (reportCard != null)

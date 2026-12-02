@@ -232,7 +232,10 @@ public class CameraController : MonoBehaviour
         }
 
         // Look ahead: shift toward where Carrot is moving (faster movement = bigger shift)
-        Vector2 targetLookAhead = targetBody.linearVelocity * lookAheadAmount;
+        // Motion-sensitive players can turn this off in Settings; it eases back to zero like any other target
+        Vector2 targetLookAhead = GameSettings.CameraMotionEnabled
+            ? targetBody.linearVelocity * lookAheadAmount
+            : Vector2.zero;
 
         // Caps the shift so it never goes further than maxLookAhead
         targetLookAhead = Vector2.ClampMagnitude(targetLookAhead, maxLookAhead);
