@@ -156,18 +156,39 @@ public class PixelPressButton : MonoBehaviour,
     }
 
     /* Void Show Method:
-     * ~ Swaps to the down art and lowers the label by one art pixel (down), or puts both back (up)
+     * ~ Displays the correct button sprite
+     * ~ Updated to restore the background image if necessary
+     * ~ Adjusts the label position when pressed
      */
     private void Show(bool down)
     {
-        if (image != null && upSprite != null && downSprite != null)
+        if (image == null)
         {
-            image.sprite = down ? downSprite : upSprite;
+            image = GetComponent<Image>();
+        }
+
+        if (image != null)
+        {
+            Sprite targetSprite = down ? downSprite : upSprite;
+
+            // Fall back to the raised sprite if necessary
+            if (targetSprite == null)
+            {
+                targetSprite = upSprite;
+            }
+
+            if (targetSprite != null)
+            {
+                image.overrideSprite = null;
+                image.sprite = targetSprite;
+                image.enabled = true;
+            }
         }
 
         if (label != null)
         {
-            label.anchoredPosition = labelUpPosition + (down ? Vector2.down * pressDepth : Vector2.zero);
+            label.anchoredPosition = labelUpPosition +
+                (down ? Vector2.down * pressDepth : Vector2.zero);
         }
     }
 }

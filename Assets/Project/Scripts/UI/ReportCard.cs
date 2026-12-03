@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using UnityEngine.EventSystems;
+using System.Collections;
 
 // Makes sure the report card always has an Image, since that Image shows the card art
 [RequireComponent(typeof(Image))]
@@ -87,6 +89,25 @@ public class ReportCard : MonoBehaviour
     private TMP_Text score;
     // Lists each shift's grade this run, like "Shift 1: B   Shift 2: A"
     private TMP_Text history;
+
+    [Header("Page Navigation")]
+    [SerializeField] private GameObject pageNavigation;
+    [SerializeField] private Button previousPageButton;
+    [SerializeField] private Button nextPageButton;
+    [SerializeField] private TMP_Text pageIndicator;
+
+    // Pagination fields
+    private int currentPage = 0;
+    private List<Order> reportOrders = new List<Order>();
+    private OrderManager reportOrderManager;
+
+    // Number of customers that fit on one report card
+    private int CustomersPerPage => lineRows.Length;
+
+    // Total number of report card pages
+    private int TotalPages => Mathf.Max(1,
+        Mathf.CeilToInt((float)reportOrders.Count / CustomersPerPage));
+
     private readonly List<Image> faces = new List<Image>();
     // The top of each face's row, in art pixels
     private readonly List<int> faceTops = new List<int>();
@@ -163,31 +184,68 @@ public class ReportCard : MonoBehaviour
     }
 
     /* Public Show Method:
-     * ~ Called by GameOverPanel when the shift ends
-     * ~ Writes each customer's name with the face they ended the shift with, then stamps the grade and writes the score
-     * ~ Lists every shift's grade this run, and on the last shift the header shows the Overall grade
+     * ~ Called when the shift ends
+     * ~ Stores the orders for pagination
+     * ~ Displays the first page, grade, score and history
      */
     public void Show(OrderManager orderManager, string letterGrade, int finalScore)
     {
-        // The card may still be hidden and not built yet when the shift ends
+        // Build the report card if it hasn't been built yet
         if (header == null)
         {
             Build();
         }
 
-        List<Order> orders = orderManager != null ? orderManager.GetOrders() : new List<Order>();
+        // Store the orders for use across all pages
+        reportOrderManager = orderManager;
+
+        reportOrders = orderManager != null
+            ? new List<Order>(orderManager.GetOrders())
+            : new List<Order>();
+
+        // Always begin on the first page
+        currentPage = 0;
+
+        // Display the overall shift results
+        stamp.text = letterGrade;
+        stamp.color = GetGradeColor(letterGrade);
+        score.text = "Score " + finalScore;
+
+        WriteHistory();
+
+        // Display the first five customers
+        RefreshPage();
+    }
+
+    /* Private RefreshPage Method:
+     * ~ Determines which customers belong to the current page
+     * ~ Updates the existing customer names and faces
+     * ~ Clears unused rows
+     */
+    private void RefreshPage()
+    {
+        int startIndex = currentPage * CustomersPerPage;
 
         for (int i = 0; i < faces.Count; i++)
         {
-            // More lines than customers: the extra lines stay blank
-            bool used = i < orders.Count;
-            names[i].text = used ? orders[i].customerName : "";
+            int orderIndex = startIndex + i;
 
-            Sprite faceSprite = used ? GetFace(orderManager, orders[i]) : null;
+            // Check whether this row has a customer
+            bool used = orderIndex < reportOrders.Count;
+
+            names[i].text = used
+                ? reportOrders[orderIndex].customerName
+                : "";
+
+            Sprite faceSprite = used
+                ? GetFace(reportOrderManager, reportOrders[orderIndex])
+                : null;
+
             faces[i].color = Color.white;
 
-            // No Gone face drawn yet, so a customer who left shows a faded Angry face
-            if (used && faceSprite == null && !orderManager.IsDelivered(orders[i]))
+            // Preserve the existing faded Angry face fallback
+            if (used && faceSprite == null &&
+                !reportOrderManager.IsDelivered(reportOrders[orderIndex]))
             {
                 faceSprite = angryFace;
                 faces[i].color = goneFadedColor;
@@ -197,14 +255,95 @@ public class ReportCard : MonoBehaviour
             faces[i].enabled = faceSprite != null;
         }
 
-        stamp.text = letterGrade;
-        stamp.color = GetGradeColor(letterGrade);
-        score.text = "Score " + finalScore;
-
-        WriteHistory();
-
-        // Sizes the faces now that they have their art
+        // Resize the faces to match their sprites
         FitToScreen();
+        // Update the page
+        UpdatePageNavigation();
+    }
+
+    /* Private UpdatePageNavigation Method:
+     * ~ Updates the page navigation controls
+     * ~ Disables unavailable page buttons
+     * ~ Transfers gamepad focus if a selected button becomes disabled
+     */
+    private void UpdatePageNavigation()
+    {
+        if (pageNavigation != null)
+        {
+            pageNavigation.SetActive(TotalPages > 1);
+        }
+
+        if (pageIndicator != null)
+        {
+            pageIndicator.text = (currentPage + 1) + "/" + TotalPages;
+        }
+
+        if (previousPageButton != null)
+        {
+            previousPageButton.interactable = currentPage > 0;
+        }
+
+        if (nextPageButton != null)
+        {
+            nextPageButton.interactable = currentPage < TotalPages - 1;
+        }
+    }
+
+    /* Private RestorePageFocus Method:
+     * ~ Waits for Unity to finish processing the button click
+     * ~ Clears the previous EventSystem selection
+     * ~ Selects an available page button
+     */
+    private IEnumerator RestorePageFocus(Button target)
+    {
+        yield return null;
+
+        if (EventSystem.current == null ||
+            target == null ||
+            !target.isActiveAndEnabled ||
+            !target.interactable)
+        {
+            yield break;
+        }
+
+        EventSystem.current.SetSelectedGameObject(null);
+        EventSystem.current.SetSelectedGameObject(target.gameObject);
+
+        Debug.Log("Report card focus restored to: " + target.name);
+    }
+
+    /* Public NextPage Method:
+     * ~ Advances to the next page if one exists
+     */
+    public void NextPage()
+    {
+        if (currentPage < TotalPages - 1)
+        {
+            currentPage++;
+            RefreshPage();
+
+            StartCoroutine(RestorePageFocus(
+                nextPageButton.interactable
+                    ? nextPageButton
+                    : previousPageButton));
+        }
+    }
+
+    /* Public PreviousPage Method:
+     * ~ Returns to the previous page if one exists
+     */
+    public void PreviousPage()
+    {
+        if (currentPage > 0)
+        {
+            currentPage--;
+            RefreshPage();
+
+            StartCoroutine(RestorePageFocus(
+                previousPageButton.interactable
+                    ? previousPageButton
+                    : nextPageButton));
+        }
     }
 
     /* Void WriteHistory Method:

@@ -165,36 +165,14 @@ public class PlayerMovement : MonoBehaviour
             interactBufferTimer -= Time.deltaTime;
         }
 
-        // Stop Carrot from moving while an action state (PickUp or Deliver) is playing
-        if (isBusy)
-        {
-            moveInput = Vector2.zero;
-            currentSpeed = walkSpeed;
-
-            // Keep Carrot facing the same direction while the action plays
-            FeedAnimator(false, false);
-            return;
-        }
-
-        // Stop Carrot from moving while navigating the handheld
-        if (handheldPackage != null && handheldPackage.IsOpen)
-        {
-            moveInput = Vector2.zero;
-            currentSpeed = walkSpeed;
-
-            // Keep Carrot facing the same direction, but play idle
-            FeedAnimator(false, false);
-            return;
-        }
-
-        // Stores what the player is pressing this frame as a direction (x, y)
-        // moveInput = moveAction.action.ReadValue<Vector2>(); (removed)
-
-        // Ignore movement controls while the handheld is open.
-        // The rest of Update still runs, allowing stamina to regenerate while stopped at a zone.
+        // Check whether the handheld is currently open
         bool handheldOpen = handheldPackage != null && handheldPackage.IsOpen;
 
-        moveInput = handheldOpen
+        // Prevent movement during actions or while using the handheld
+        bool movementLocked = isBusy || handheldOpen;
+
+        // Ignore movement input without interrupting stamina regeneration
+        moveInput = movementLocked
             ? Vector2.zero
             : moveAction.action.ReadValue<Vector2>();
 
@@ -356,4 +334,4 @@ public class PlayerMovement : MonoBehaviour
         // Direction x speed = velocity; Rigidbody2D handles collisions so Carrot slides along walls
         rb.linearVelocity = moveInput * currentSpeed;
     }
-}
+}

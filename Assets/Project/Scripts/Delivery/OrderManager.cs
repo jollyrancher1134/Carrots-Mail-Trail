@@ -19,19 +19,19 @@ public class OrderManager : MonoBehaviour
     [SerializeField] private List<string> parcels;
 
     [Header("Difficulty (Shift 1, Shift 2, Shift 3)")]
-    // How many customers each shift has, Shift 1 first (never more than 5, since the report card has 5 lines)
-    [SerializeField] private int[] customersEachShift = { 3, 4, 5 };
+    // How many customers each shift has, Shift 1 first (up to 9, supported by report card pagination)
+    [SerializeField] private int[] customersEachShift = { 3, 6, 9 };
     // Each customer's patience is picked at random between the min and max for this shift, in seconds
     // ~ Shift 1 is the most patient so new players can learn the village, later shifts get less patient
     [SerializeField] private float[] minPatienceEachShift = { 140f, 125f, 110f };
     [SerializeField] private float[] maxPatienceEachShift = { 200f, 180f, 160f };
     // The shift clock: a base time plus some extra for every customer, in seconds
-    // ~ Later shifts give less extra time per customer, so the clock gets tighter (140, 156, 170 seconds)
+    // ~ Later shifts give less extra time per customer, so the clock gets tighter (140, 194, 242 seconds with 3, 6, 9 customers)
     [SerializeField] private float clockBaseSeconds = 80f;
     [SerializeField] private float[] clockSecondsPerCustomerEachShift = { 20f, 19f, 18f };
 
-    // The most customers a shift can have (the report card only has 5 lines)
-    private const int MaxCustomers = 5;
+    // The most customers a shift can have (the report card supports pagination)
+    private const int MaxCustomers = 9;
 
     // Orders that have already been delivered this shift (so they can't be delivered twice)
     private readonly List<Order> deliveredOrders = new List<Order>();
@@ -132,7 +132,7 @@ public class OrderManager : MonoBehaviour
             shiftIndex = 0;
         }
 
-        // How many customers: this shift's number, but never more than there are residents, parcels, or report card lines
+        // How many customers: this shift's number, but never more than there are residents, parcels, or the maximum customer count
         int customerCount = Mathf.Min(customersEachShift[shiftIndex], MaxCustomers);
         customerCount = Mathf.Min(customerCount, residentsLeft.Count);
         customerCount = Mathf.Min(customerCount, parcelsLeft.Count);
