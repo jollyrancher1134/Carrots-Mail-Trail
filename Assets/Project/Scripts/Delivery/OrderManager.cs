@@ -18,15 +18,17 @@ public class OrderManager : MonoBehaviour
     // Every parcel that can be ordered (each customer gets a different one, picked at random)
     [SerializeField] private List<string> parcels;
 
-    [Header("Difficulty (per shift settings can go here)")]
+    [Header("Difficulty (Shift 1, Shift 2, Shift 3)")]
     // How many customers each shift has, Shift 1 first (never more than 5, since the report card has 5 lines)
     [SerializeField] private int[] customersEachShift = { 3, 4, 5 };
-    // Each customer's patience is picked at random between these, in seconds
-    [SerializeField] private float minPatienceSeconds = 120f;
-    [SerializeField] private float maxPatienceSeconds = 180f;
-    // The shift clock: a base time plus some extra for every customer, in seconds (5 customers = 80 + 5 x 20 = 180)
+    // Each customer's patience is picked at random between the min and max for this shift, in seconds
+    // ~ Shift 1 is the most patient so new players can learn the village, later shifts get less patient
+    [SerializeField] private float[] minPatienceEachShift = { 140f, 125f, 110f };
+    [SerializeField] private float[] maxPatienceEachShift = { 200f, 180f, 160f };
+    // The shift clock: a base time plus some extra for every customer, in seconds
+    // ~ Later shifts give less extra time per customer, so the clock gets tighter (140, 156, 170 seconds)
     [SerializeField] private float clockBaseSeconds = 80f;
-    [SerializeField] private float clockSecondsPerCustomer = 20f;
+    [SerializeField] private float[] clockSecondsPerCustomerEachShift = { 20f, 19f, 18f };
 
     // The most customers a shift can have (the report card only has 5 lines)
     private const int MaxCustomers = 5;
@@ -49,6 +51,8 @@ public class OrderManager : MonoBehaviour
     // True if this order has been delivered (used by the report card to pick each customer's face)
     public bool IsDelivered(Order order) => deliveredOrders.Contains(order);
 
+    // This shift's slot in the difficulty lists (Shift 1 is slot 0), worked out in Awake
+    private int shiftSlot;
     // True once Carrot has picked up the parcels at the post office
     private bool parcelsCollected;
     // True once the shift has started, so customers' patience begins counting down
@@ -80,21 +84,24 @@ public class OrderManager : MonoBehaviour
     }
 
     /* Public ShiftClockSeconds Property:
-     * ~ How long the shift clock should be: the base time plus some extra for every customer
+     * ~ How long the shift clock should be: the base time plus this shift's extra time for every customer
      * ~ Read by the ShiftManager when the shift starts
      */
     public float ShiftClockSeconds
     {
-        get { return clockBaseSeconds + clockSecondsPerCustomer * orders.Count; }
+        get { return clockBaseSeconds + ForThisShift(clockSecondsPerCustomerEachShift) * orders.Count; }
     }
 
     /* Void Awake Method:
      * ~ Runs once when the scene loads, before every Start, so the orders are ready when the phone, nameplates and map set themselves up
      * ~ Makes this shift's orders from the resident and parcel pool (Testbed has no pool, so it keeps its inspector orders)
-     * ~ Difficulty per shift (patience, clock pace) can be set here, before MakeOrders, using ShiftProgress.CurrentShift
+     * ~ Works out this shift's slot first, so the patience and clock pace for this shift are picked from the difficulty lists
      */
     private void Awake()
     {
+        // Shift 1 is slot 0, kept inside the 3 shifts
+        shiftSlot = Mathf.Clamp(ShiftProgress.CurrentShift - 1, 0, ShiftProgress.MaxShift - 1);
+
         if (UsesCustomerPool)
         {
             MakeOrders();
@@ -103,7 +110,7 @@ public class OrderManager : MonoBehaviour
 
     /* Void MakeOrders Method:
      * ~ Picks random residents (nobody twice) and gives each one a random parcel (no parcel twice)
-     * ~ Each customer gets a random patience between the min and max, rounded to 5 seconds
+     * ~ Each customer gets a random patience between this shift's min and max, rounded to 5 seconds
      */
     private void MakeOrders()
     {
@@ -149,11 +156,35 @@ public class OrderManager : MonoBehaviour
             order.houseName = resident.houseName;
             order.packageName = parcel;
             // Rounded to 5 seconds so the timers look tidy on the manifest
-            order.patienceSeconds = Mathf.Round(Random.Range(minPatienceSeconds, maxPatienceSeconds) / 5f) * 5f;
+            float patience = Random.Range(ForThisShift(minPatienceEachShift), ForThisShift(maxPatienceEachShift));
+            order.patienceSeconds = Mathf.Round(patience / 5f) * 5f;
             orders.Add(order);
         }
 
         Debug.Log("Made " + orders.Count + " orders from the customer pool");
+    }
+
+    /* Float ForThisShift Method:
+     * ~ Picks this shift's number out of one of the difficulty lists
+     * ~ If the list is shorter than the number of shifts, the last number is used for the later shifts
+     */
+    private float ForThisShift(float[] values)
+    {
+        // Empty list (shouldn't happen): no extra
+        if (values == null || values.Length == 0)
+        {
+            return 0f;
+        }
+        // Shorter list: the last number covers the later shifts
+        else if (shiftSlot >= values.Length)
+        {
+            return values[values.Length - 1];
+        }
+        // This shift's own number
+        else
+        {
+            return values[shiftSlot];
+        }
     }
 
     /* Void Start Method:
