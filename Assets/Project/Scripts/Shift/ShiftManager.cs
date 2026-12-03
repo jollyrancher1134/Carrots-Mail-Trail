@@ -79,16 +79,23 @@ public class ShiftManager : MonoBehaviour
      */
     private void Start()
     {
-        timeRemaining = shiftDurationSeconds;
-        shiftOver = false;
-        strikes = 0;
-        won = false;
-
         // If a field was left empty in the inspector, find it in the scene instead
         if (orderManager == null)
         {
             orderManager = FindFirstObjectByType<OrderManager>();
         }
+
+        // The clock scales with how many customers the shift has (Testbed has no pool, so it keeps the inspector value)
+        if (orderManager != null && orderManager.UsesCustomerPool)
+        {
+            shiftDurationSeconds = orderManager.ShiftClockSeconds;
+        }
+
+        timeRemaining = shiftDurationSeconds;
+        shiftOver = false;
+        strikes = 0;
+        won = false;
+
         if (gameOverPanel == null)
         {
             gameOverPanel = FindFirstObjectByType<GameOverPanel>();

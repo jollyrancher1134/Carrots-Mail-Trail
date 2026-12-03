@@ -14,6 +14,8 @@ public class PauseMenu : MonoBehaviour
     [SerializeField] private PlayerMovement playerMovement;
     // Tells us whether the shift has already ended, so pause can't revive it
     [SerializeField] private ShiftManager shiftManager;
+    // The settings menu, opened by the Settings button on the pause panel (auto-found if left empty)
+    [SerializeField] private SettingsMenu settingsMenu;
 
     // Whether the game is currently paused
     private bool isPaused;
@@ -27,7 +29,7 @@ public class PauseMenu : MonoBehaviour
     /* Void Start Method:
      * ~ Runs once before the first frame
      * ~ Makes sure the game starts unpaused with the panel hidden
-     * ~ Wires the Resume and Quit buttons found under the panel, and grabs (or adds)
+     * ~ Wires the Resume, Settings, Restart and Quit buttons found under the panel, and grabs (or adds)
      *   a CanvasGroup on the handheld so pausing can block its clicks
      */
     private void Start()
@@ -44,6 +46,17 @@ public class PauseMenu : MonoBehaviour
         {
             resumeButtonFound = resumeButton.GetComponent<Button>();
             resumeButtonFound.onClick.AddListener(Resume);
+        }
+
+        if (settingsMenu == null)
+        {
+            settingsMenu = FindFirstObjectByType<SettingsMenu>();
+        }
+
+        Transform settingsButton = panel.transform.Find("SettingsButton");
+        if (settingsButton != null && settingsMenu != null)
+        {
+            settingsButton.GetComponent<Button>().onClick.AddListener(settingsMenu.Open);
         }
 
         Transform quitButton = panel.transform.Find("QuitGameButton");
@@ -132,6 +145,12 @@ public class PauseMenu : MonoBehaviour
      */
     public void Resume()
     {
+        // Closes the settings too, if they were open over the pause menu
+        if (settingsMenu != null)
+        {
+            settingsMenu.Close();
+        }
+
         isPaused = false;
         Time.timeScale = 1f;
         playerMovement.enabled = true;

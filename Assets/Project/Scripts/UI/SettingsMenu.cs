@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 public class SettingsMenu : MonoBehaviour
@@ -12,6 +13,12 @@ public class SettingsMenu : MonoBehaviour
     [SerializeField] private Slider sfxSlider;
     [SerializeField] private Toggle cameraMotionToggle;
     [SerializeField] private Button closeButton;
+
+    /* Declare private fields:
+     * ~ Fields can only be accessed within the script, cannot be seen outside
+     */
+    // Whatever was highlighted before the panel opened (like the Settings button), handed back on Close
+    private GameObject selectedBeforeOpen;
 
     /* Void Start Method:
      * ~ Runs once before the first frame
@@ -37,14 +44,30 @@ public class SettingsMenu : MonoBehaviour
 
     /* Public Open/Close Methods:
      * ~ Shows or hides the settings panel, called by whatever button opened it (Title, Pause, etc.)
+     * ~ Open highlights the music slider so a gamepad can use the panel, Close hands the highlight back
      */
     public void Open()
     {
         panel.SetActive(true);
+
+        // Highlights the music slider (nothing is highlighted otherwise, so a gamepad couldn't move)
+        if (EventSystem.current != null)
+        {
+            selectedBeforeOpen = EventSystem.current.currentSelectedGameObject;
+            EventSystem.current.SetSelectedGameObject(null);
+            EventSystem.current.SetSelectedGameObject(musicSlider.gameObject);
+        }
     }
 
     public void Close()
     {
         panel.SetActive(false);
+
+        // Hands the highlight back to whatever had it before (the Settings button)
+        if (EventSystem.current != null)
+        {
+            EventSystem.current.SetSelectedGameObject(selectedBeforeOpen);
+            selectedBeforeOpen = null;
+        }
     }
 }

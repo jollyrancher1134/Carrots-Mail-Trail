@@ -80,6 +80,7 @@ public class GameAudio : MonoBehaviour
     /* Void Awake Method:
      * ~ Runs once when the scene loads, before anything else
      * ~ Makes one AudioSource for music and one for sound effects, both 2D so they're the same volume everywhere
+     * ~ The music starts at musicVolume times the Settings music slider
      */
     private void Awake()
     {
@@ -87,7 +88,7 @@ public class GameAudio : MonoBehaviour
         musicSource.playOnAwake = false;
         musicSource.loop = true;
         musicSource.spatialBlend = 0f;
-        musicSource.volume = musicVolume;
+        musicSource.volume = musicVolume * GameSettings.MusicVolume;
 
         sfxSource = gameObject.AddComponent<AudioSource>();
         sfxSource.playOnAwake = false;
@@ -158,8 +159,10 @@ public class GameAudio : MonoBehaviour
             PlaySfx(parcelPickupClip);
         }
 
+        // Title screen (no shift): keeps the music matched to the Settings slider, so moving it changes the music straight away
         if (shiftManager == null)
         {
+            musicSource.volume = musicVolume * GameSettings.MusicVolume;
             return;
         }
 
@@ -175,8 +178,8 @@ public class GameAudio : MonoBehaviour
             return;
         }
 
-        // Keeps the music at musicVolume, so it can be tuned in the inspector while playing
-        musicSource.volume = musicVolume;
+        // Keeps the music at musicVolume times the Settings slider, so it can be tuned in the inspector while playing
+        musicSource.volume = musicVolume * GameSettings.MusicVolume;
 
         // The clock hasn't started yet (Carrot is still at the post office)
         if (!shiftManager.IsShiftStarted)
@@ -245,7 +248,8 @@ public class GameAudio : MonoBehaviour
             clickSource.spatialBlend = 0f;
         }
 
-        clickSource.PlayOneShot(uiClickClip, sfxVolume);
+        // Scaled by the Settings sound effects slider
+        clickSource.PlayOneShot(uiClickClip, sfxVolume * GameSettings.SfxVolume);
     }
 
     /* Void OnOrderDelivered Method:
@@ -269,12 +273,13 @@ public class GameAudio : MonoBehaviour
     /* Void PlaySfx Method:
      * ~ Plays a one shot sound effect if the clip has been assigned
      * ~ Safe to call with an empty slot, so missing clips just stay silent
+     * ~ Scaled by the Settings sound effects slider
      */
     private void PlaySfx(AudioClip clip)
     {
         if (clip != null)
         {
-            sfxSource.PlayOneShot(clip, sfxVolume);
+            sfxSource.PlayOneShot(clip, sfxVolume * GameSettings.SfxVolume);
         }
     }
 }

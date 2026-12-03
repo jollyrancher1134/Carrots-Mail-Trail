@@ -76,13 +76,29 @@ public class GameOverPanel : MonoBehaviour
 
     /* Public NextShift Method:
      * ~ Called by the Next Shift button, only shown after a win with shifts still left
+     * ~ Carries the grade into the next shift: a B or better earns every customer bonus patience
      * ~ Advances ShiftProgress then reloads the scene the same way Restart does
      */
     public void NextShift()
     {
+        float finishedScore = ShiftProgress.ShiftScores[ShiftProgress.CurrentShift - 1];
+
+        // B or better: next shift's customers wait a little longer
+        if (ShiftProgress.EarnsBonus(finishedScore))
+        {
+            ShiftProgress.BonusPatience = ShiftProgress.BonusPatienceSeconds;
+        }
+        // C or below: no bonus
+        else
+        {
+            ShiftProgress.BonusPatience = 0f;
+        }
+
         if (ShiftProgress.CurrentShift < ShiftProgress.MaxShift)
         {
             ShiftProgress.CurrentShift++;
+            // Saves the new shift as reached, so Continue and the shift select remember it
+            ShiftProgress.UnlockShift(ShiftProgress.CurrentShift);
         }
 
         if (shiftManager != null)
@@ -131,16 +147,29 @@ public class GameOverPanel : MonoBehaviour
         panel.SetActive(true);
         playerMovement.enabled = false;
 
+        // Saves this shift's score for the report card history and the next shift's bonus
+        ShiftProgress.RecordScore(gradeScore);
+
         if (nextShiftButton != null)
         {
             nextShiftButton.gameObject.SetActive(won && ShiftProgress.CurrentShift < ShiftProgress.MaxShift);
         }
 
-        // Highlights Restart so a gamepad can use the report card (nothing is highlighted otherwise)
-        if (EventSystem.current != null && restartButtonFound != null)
+        // Highlights a button so a gamepad can use the report card (nothing is highlighted otherwise)
+        if (EventSystem.current != null)
         {
             EventSystem.current.SetSelectedGameObject(null);
-            EventSystem.current.SetSelectedGameObject(restartButtonFound.gameObject);
+
+            // Next Shift is showing: it's the one to go to
+            if (nextShiftButton != null && nextShiftButton.gameObject.activeSelf)
+            {
+                EventSystem.current.SetSelectedGameObject(nextShiftButton.gameObject);
+            }
+            // Otherwise Restart
+            else if (restartButtonFound != null)
+            {
+                EventSystem.current.SetSelectedGameObject(restartButtonFound.gameObject);
+            }
         }
 
         // Fills in the report card with each customer's face, the stamped grade, and the score

@@ -7,9 +7,29 @@ public class OrderManager : MonoBehaviour
      * ~ this allows for the value to be viewed inside the inspector
      */
     // The hard coded list of orders for this shift (filled in through the inspector)
+    // ~ Only used when the Residents list is empty (like in Testbed), otherwise Awake makes the orders from the pool
     [SerializeField] private List<Order> orders;
     // The ShiftManager, told to add a strike when a customer runs out of patience
     [SerializeField] private ShiftManager shiftManager;
+
+    [Header("Customer Pool")]
+    // Everyone who lives in the village, one per house (each shift picks some of them at random)
+    [SerializeField] private List<Resident> residents;
+    // Every parcel that can be ordered (each customer gets a different one, picked at random)
+    [SerializeField] private List<string> parcels;
+
+    [Header("Difficulty (per shift settings can go here)")]
+    // How many customers each shift has, Shift 1 first (never more than 5, since the report card has 5 lines)
+    [SerializeField] private int[] customersEachShift = { 3, 4, 5 };
+    // Each customer's patience is picked at random between these, in seconds
+    [SerializeField] private float minPatienceSeconds = 120f;
+    [SerializeField] private float maxPatienceSeconds = 180f;
+    // The shift clock: a base time plus some extra for every customer, in seconds (5 customers = 80 + 5 x 20 = 180)
+    [SerializeField] private float clockBaseSeconds = 80f;
+    [SerializeField] private float clockSecondsPerCustomer = 20f;
+
+    // The most customers a shift can have (the report card only has 5 lines)
+    private const int MaxCustomers = 5;
 
     // Orders that have already been delivered this shift (so they can't be delivered twice)
     private readonly List<Order> deliveredOrders = new List<Order>();
@@ -51,9 +71,95 @@ public class OrderManager : MonoBehaviour
         get { return parcelsCollected; }
     }
 
+    /* Public UsesCustomerPool Property:
+     * ~ True when this shift's orders were made from the resident and parcel pool (false in Testbed)
+     */
+    public bool UsesCustomerPool
+    {
+        get { return residents != null && residents.Count > 0 && parcels != null && parcels.Count > 0; }
+    }
+
+    /* Public ShiftClockSeconds Property:
+     * ~ How long the shift clock should be: the base time plus some extra for every customer
+     * ~ Read by the ShiftManager when the shift starts
+     */
+    public float ShiftClockSeconds
+    {
+        get { return clockBaseSeconds + clockSecondsPerCustomer * orders.Count; }
+    }
+
+    /* Void Awake Method:
+     * ~ Runs once when the scene loads, before every Start, so the orders are ready when the phone, nameplates and map set themselves up
+     * ~ Makes this shift's orders from the resident and parcel pool (Testbed has no pool, so it keeps its inspector orders)
+     * ~ Difficulty per shift (patience, clock pace) can be set here, before MakeOrders, using ShiftProgress.CurrentShift
+     */
+    private void Awake()
+    {
+        if (UsesCustomerPool)
+        {
+            MakeOrders();
+        }
+    }
+
+    /* Void MakeOrders Method:
+     * ~ Picks random residents (nobody twice) and gives each one a random parcel (no parcel twice)
+     * ~ Each customer gets a random patience between the min and max, rounded to 5 seconds
+     */
+    private void MakeOrders()
+    {
+        // Copies of the pools, so picked residents and parcels can be taken out without changing the inspector lists
+        List<Resident> residentsLeft = new List<Resident>(residents);
+        List<string> parcelsLeft = new List<string>(parcels);
+
+        // This shift's customer count (Shift 1 is slot 0 in the list)
+        int shiftIndex = ShiftProgress.CurrentShift - 1;
+
+        // Past the end of the list: uses the last number
+        if (shiftIndex >= customersEachShift.Length)
+        {
+            shiftIndex = customersEachShift.Length - 1;
+        }
+        // Before the start (shouldn't happen): uses the first number
+        else if (shiftIndex < 0)
+        {
+            shiftIndex = 0;
+        }
+
+        // How many customers: this shift's number, but never more than there are residents, parcels, or report card lines
+        int customerCount = Mathf.Min(customersEachShift[shiftIndex], MaxCustomers);
+        customerCount = Mathf.Min(customerCount, residentsLeft.Count);
+        customerCount = Mathf.Min(customerCount, parcelsLeft.Count);
+
+        orders = new List<Order>();
+
+        for (int i = 0; i < customerCount; i++)
+        {
+            // A random resident, taken out so they can't be picked again
+            int residentIndex = Random.Range(0, residentsLeft.Count);
+            Resident resident = residentsLeft[residentIndex];
+            residentsLeft.RemoveAt(residentIndex);
+
+            // A random parcel, taken out so nobody else gets the same one
+            int parcelIndex = Random.Range(0, parcelsLeft.Count);
+            string parcel = parcelsLeft[parcelIndex];
+            parcelsLeft.RemoveAt(parcelIndex);
+
+            Order order = new Order();
+            order.customerName = resident.customerName;
+            order.houseName = resident.houseName;
+            order.packageName = parcel;
+            // Rounded to 5 seconds so the timers look tidy on the manifest
+            order.patienceSeconds = Mathf.Round(Random.Range(minPatienceSeconds, maxPatienceSeconds) / 5f) * 5f;
+            orders.Add(order);
+        }
+
+        Debug.Log("Made " + orders.Count + " orders from the customer pool");
+    }
+
     /* Void Start Method:
      * ~ Runs once before the first frame
      * ~ Fills every customer's patience timer, which starts counting down once the shift starts
+     * ~ Adds the bonus patience earned by a B or better on the shift before (0 if none was earned)
      */
     private void Start()
     {
@@ -65,6 +171,8 @@ public class OrderManager : MonoBehaviour
 
         foreach (Order order in orders)
         {
+            // Bonus patience from a good grade last shift (added before the timer fills, so it's part of their full patience)
+            order.patienceSeconds += ShiftProgress.BonusPatience;
             order.StartTimer();
         }
     }

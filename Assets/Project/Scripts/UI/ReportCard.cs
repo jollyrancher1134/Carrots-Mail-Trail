@@ -56,6 +56,8 @@ public class ReportCard : MonoBehaviour
     [SerializeField] private RectInt stampBox = new RectInt(33, 53, 10, 10);
     // The space above the signature line in the bottom left, where the score goes (left, top, width, height)
     [SerializeField] private RectInt scoreLine = new RectInt(7, 57, 23, 6);
+    // The spare sixth writing line, where every shift's grade this run is listed (left, top, width, height)
+    [SerializeField] private RectInt historyLine = new RectInt(6, 44, 38, 5);
 
     [Header("Fit To Screen")]
     // The biggest size the card can be drawn at (10 screen pixels per art pixel = 500 x 700)
@@ -83,6 +85,8 @@ public class ReportCard : MonoBehaviour
     private TMP_Text header;
     private TMP_Text stamp;
     private TMP_Text score;
+    // Lists each shift's grade this run, like "Shift 1: B   Shift 2: A"
+    private TMP_Text history;
     private readonly List<Image> faces = new List<Image>();
     // The top of each face's row, in art pixels
     private readonly List<int> faceTops = new List<int>();
@@ -103,7 +107,7 @@ public class ReportCard : MonoBehaviour
     }
 
     /* Void Build Method:
-     * ~ Makes the header, the five customer rows, the stamp and the score, all as children of the card
+     * ~ Makes the header, the five customer rows, the stamp, the score and the shift history, all as children of the card
      */
     private void Build()
     {
@@ -141,6 +145,7 @@ public class ReportCard : MonoBehaviour
         stamp = MakeText("Stamp", stampBox, gradeF, TextAlignmentOptions.Center);
         stamp.fontStyle = FontStyles.Bold;
         score = MakeText("Score", scoreLine, inkColor, TextAlignmentOptions.Left);
+        history = MakeText("History", historyLine, inkColor, TextAlignmentOptions.Center);
 
         FitToScreen();
     }
@@ -160,6 +165,7 @@ public class ReportCard : MonoBehaviour
     /* Public Show Method:
      * ~ Called by GameOverPanel when the shift ends
      * ~ Writes each customer's name with the face they ended the shift with, then stamps the grade and writes the score
+     * ~ Lists every shift's grade this run, and on the last shift the header shows the Overall grade
      */
     public void Show(OrderManager orderManager, string letterGrade, int finalScore)
     {
@@ -195,8 +201,51 @@ public class ReportCard : MonoBehaviour
         stamp.color = GetGradeColor(letterGrade);
         score.text = "Score " + finalScore;
 
+        WriteHistory();
+
         // Sizes the faces now that they have their art
         FitToScreen();
+    }
+
+    /* Void WriteHistory Method:
+     * ~ Lists the grade of every shift played this run (shifts not played yet are left out)
+     * ~ On the last shift, with more than one shift played, the header turns into the Overall grade (the average of every shift)
+     */
+    private void WriteHistory()
+    {
+        string line = "";
+        int played = 0;
+
+        for (int i = 0; i < ShiftProgress.ShiftScores.Length; i++)
+        {
+            float shiftScore = ShiftProgress.ShiftScores[i];
+
+            // Played this run: adds it to the list
+            if (shiftScore >= 0f)
+            {
+                // Space between shifts, but not before the first one
+                if (played > 0)
+                {
+                    line += "   ";
+                }
+
+                line += "Shift " + (i + 1) + ": " + ShiftGrading.GetLetterGrade(shiftScore);
+                played++;
+            }
+        }
+
+        history.text = line;
+
+        // Last shift with more than one shift played: the header shows the Overall grade
+        if (ShiftProgress.CurrentShift >= ShiftProgress.MaxShift && played > 1)
+        {
+            header.text = "Overall: " + ShiftGrading.GetLetterGrade(ShiftProgress.OverallScore());
+        }
+        // Otherwise the header stays as Report Card
+        else
+        {
+            header.text = headerText;
+        }
     }
 
     /* Color GetGradeColor Method:
@@ -309,7 +358,7 @@ public class ReportCard : MonoBehaviour
         }
 
         // The writing gets bigger with the card, but never taller than its box
-        foreach (TMP_Text text in new[] { header, stamp, score })
+        foreach (TMP_Text text in new[] { header, stamp, score, history })
         {
             text.fontSizeMax = text.rectTransform.sizeDelta.y * 1.2f;
         }
