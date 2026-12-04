@@ -340,6 +340,14 @@ public class PhoneMap : MonoBehaviour
         phoneRect.pivot = phonePivot;
         phoneRect.anchoredPosition = phonePosition;
 
+        // Restore the handheld's correct size and screen position.
+        PixelPerfectPhone pixelPhone = phoneRect.GetComponent<PixelPerfectPhone>();
+
+        if (pixelPhone != null)
+        {
+            pixelPhone.ApplyScale();
+        }
+
         // To the map: hides the phone (it stays open underneath) and shows the map
         if (toMap && handheld.IsOpen)
         {

@@ -115,6 +115,18 @@ public class PackageButton : MonoBehaviour
         // Set an on click listener for the package button for selecting the package
         button.onClick.RemoveAllListeners();
         button.onClick.AddListener(SelectPackage);
+
+        // Restore the package button's visual state
+        button.image.enabled = true;
+        button.image.color = Color.white;
+
+        // Initialize the package in its raised state
+        PixelPressButton pixelPress = GetComponent<PixelPressButton>();
+
+        if (pixelPress != null)
+        {
+            pixelPress.SetStuckDown(false);
+        }
     }
 
     /* Void SelectPackage Method:

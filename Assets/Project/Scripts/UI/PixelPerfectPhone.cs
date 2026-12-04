@@ -74,7 +74,7 @@ public class PixelPerfectPhone : MonoBehaviour
      *   is always an exact square of screen pixels (never blurry or uneven)
      * ~ Stays 500 x 740 whenever it fits, and only shrinks on short screens (720p -> 9x)
      */
-    private void ApplyScale()
+    public void ApplyScale()
     {
         if (rect == null)
         {
